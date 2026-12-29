@@ -1,46 +1,51 @@
 # MMM-DenHaag-TrashCalendar
-A simple module for MagicMirror2 designed to show when your trash will be collected by the Den Haag trash collection service.  This module only works if you can find your address in this website: https://huisvuilkalender.denhaag.nl/. 
 
-This module is build on [MMM-ROVA-trashcalendar by jeroenpeters1986](https://github.com/jeroenpeters1986/MMM-ROVA-trashcalendar). I adapted the existing module to serve for the Den Haag area.
+A [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module that shows when your trash is collected in Den Haag. It works if https://huisvuilkalender.denhaag.nl/ shows collection dates for your address. Some addresses have none.
 
-## Dependencies
-  * A [MagicMirror<sup>2</sup>](https://github.com/MichMich/MagicMirror) installation
+![The module on a mirror](./screenshot.png)
+
+- Bins collected on the same day share one line, and today and tomorrow are highlighted.
+- In December it already shows the dates for January.
+- It keeps showing the last known dates when the service is down.
 
 ## Installation
 
-In your terminal, go to your MagicMirror's Module folder:
-````
+Needs Node.js 18 or newer. There are no packages to install.
+
+```bash
 cd ~/MagicMirror/modules
-````
-
-Clone this repository and install the dependencies:
-````
 git clone https://github.com/cokceken/MMM-DenHaag-TrashCalendar.git
-````
-
-Add the module to the modules array in the `config/config.js` file, insert your own postal code and housenumber as following:
-
-```
-    {
-        module: "MMM-DenHaag-TrashCalendar",
-        position: "bottom_left",
-        config: {
-            zipCode: "2513AA",
-            houseNr: 1,
-            dateFormat: "dddd D MMMM",
-            numberOfItems: 4
-        }
-    }
 ```
 
-## Sample screenshot
-![How the module looks](./MMM-DenHaag-trashcalendar.png)
+Then add this to the `modules` list in `config/config.js`, with your own postcode and house number:
 
-## Config Definition
-| **Option** | **Description** |
-| --- | --- |
-| `zipCode` | Zipcode without empty space. Example: `2513AA` |
-| `houseNr` | House number as an integer |
-| `dateFormat` | Any date format compliant to the [date format standart](https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-date-time-string-format). Example: "dddd D MMMM" |
-| `numberOfItems` | Number of items to show in the list as an integer |
-| `updateInterval` | Time to update the next pickup dates, in milliseconds. Default value is 14.400.000(4 hours) |
+```js
+{
+	module: "MMM-DenHaag-TrashCalendar",
+	header: "Trash",
+	position: "top_left",
+	config: {
+		zipCode: "2597AA",
+		houseNr: 1
+	}
+}
+```
+
+## Options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `zipCode` | Postcode without a space, such as `2597AA` | required |
+| `houseNr` | House number | required |
+| `numberOfItems` | How many collection days to show | `4` |
+| `dateFormat` | [Moment.js format](https://momentjs.com/docs/#/displaying/format/) for dates after tomorrow | `"ddd D MMM"` |
+| `updateInterval` | Time between updates, in milliseconds | `43200000` (12 hours) |
+| `names` | Name for each type of trash, by its number at the service | `{ 1: "GFT", 2: "PMD", 3: "Paper", 4: "Rest", 5: "Christmas trees" }` |
+
+## Updating from version 1
+
+Your settings keep working. `zipCode` and `houseNr` no longer have default values, and `numberOfItems` now counts collection days instead of separate bins. The coloured bin icons are gone.
+
+## Credits
+
+Originally based on [MMM-ROVA-trashcalendar](https://github.com/jeroenpeters1986/MMM-ROVA-trashcalendar) by jeroenpeters1986.
