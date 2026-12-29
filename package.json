@@ -1,15 +1,10 @@
 {
   "name": "mmm-denhaag-trashcalendar",
-  "version": "1.0.0",
-  "description": "A simple module for MagicMirror2 designed to show when your trash will be collected by the Den Haag trash service in the Netherlands. It uses the same layout as hdurdle/MMM-WestBerksBinDay",
-  "main": "MMM-DenHaag-trashcalendar.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
+  "version": "2.0.0",
+  "description": "MagicMirror² module that shows when your trash is collected in Den Haag, the Netherlands",
+  "main": "MMM-DenHaag-TrashCalendar.js",
+  "repository": "github:cokceken/MMM-DenHaag-TrashCalendar",
+  "keywords": ["magicmirror", "den-haag", "trash", "afvalkalender"],
   "license": "ISC",
-  "dependencies": {
-    "request": "^2.88.2"
-  }
+  "engines": { "node": ">=18" }
 }

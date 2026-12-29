@@ -1,74 +1,53 @@
-const request = require('request');
-const node_helper = require("node_helper");
+// Pickup dates from the Den Haag waste service, with the last answer saved for when it is down.
+const fs = require("node:fs");
+const path = require("node:path");
+const NodeHelper = require("node_helper");
+const Log = require("logger");
 
-module.exports = node_helper.create({
-	socketNotificationReceived: function(notification, payload)
-	{
-		const self = this;
+const BASE = "https://huisvuilkalender.denhaag.nl";
+const CACHE = path.join(__dirname, "cache.json");
 
-		if(notification === "GET_TRASH_DATA")
-		{
-			let returnData = {error: true};
+async function get (url) {
+	const res = await fetch(BASE + url, { signal: AbortSignal.timeout(15000) });
+	if (!res.ok) throw new Error(`status ${res.status}`);
+	return res.json();
+}
 
-			request({
-				method: 'GET',
-				uri: `https://huisvuilkalender.denhaag.nl/adressen/${payload.config.zipCode}:${payload.config.houseNr}`
-			}, function (error, response, body)
-			{
-				if (error || response.statusCode !== 200) {
-					console.error("Error fetching address ID:", error || response.statusCode);
-					returnData.message = "Error fetching address ID";
-					self.sendSocketNotification("TRASH_DATA", returnData);
-					return;
-				}
-
-				let addressId;
-				try {
-					const addressData = JSON.parse(body);
-					if (Array.isArray(addressData) && addressData.length > 0) {
-						addressId = addressData[0].bagid;
-					} else {
-						throw new Error("Invalid address data");
-					}
-				} catch (parseError) {
-					console.error("Error parsing address data:", parseError, body);
-					returnData.message = "Error parsing address data";
-					self.sendSocketNotification("TRASH_DATA", returnData);
-					return;
-				}
-
-				request({method: 'GET', uri: `https://huisvuilkalender.denhaag.nl/rest/adressen/${addressId}/kalender/${new Date().getFullYear()}`},
-					function (error, response, body){
-						if (error || response.statusCode !== 200) {
-							console.error("Error fetching trash data:", error || response.statusCode);
-							returnData.message = "Error fetching trash data";
-							self.sendSocketNotification("TRASH_DATA", returnData);
-							return;
-						}
-
-						try {
-							const trashData = JSON.parse(body);
-							const currentDate = new Date();
-
-							returnData = trashData
-								.filter((item) => {
-									const ophaaldatum = new Date(item.ophaaldatum);
-									return ophaaldatum >= currentDate;
-								})
-								.slice(0, payload.config.numberOfItems);
-							
-							if (returnData.length === 0) {
-								returnData = { error: true, message: "No upcoming trash data available" };
-							}
-						} catch (parseError) {
-							console.error("Error parsing trash data:", parseError);
-							returnData = { error: true, message: "Failed to parse trash data" };
-						}
-
-						// Send the processed data
-						self.sendSocketNotification("TRASH_DATA", returnData);
-					});
-			});
+module.exports = NodeHelper.create({
+	start () { this.timer = null; },
+	socketNotificationReceived (name, config) {
+		if (name !== "TRASH_START") return;
+		clearTimeout(this.timer);
+		const address = `${config.zipCode}:${config.houseNr}`;
+		try {
+			const saved = JSON.parse(fs.readFileSync(CACHE, "utf8"));
+			if (saved.address === address) this.sendSocketNotification("TRASH_DATA", saved.pickups);
+		} catch { /* nothing saved yet */ }
+		this.update(config, address);
+	},
+	async update (config, address) {
+		let wait = config.updateInterval;
+		try {
+			const [home] = await get(`/adressen/${encodeURIComponent(config.zipCode)}:${encodeURIComponent(config.houseNr)}`);
+			if (!home) return this.problem("Address not found");
+			// Next year too, or January would be missing in December.
+			const year = new Date().getFullYear();
+			const lists = await Promise.all([year, year + 1].map((y) => get(`/rest/adressen/${home.bagid}/kalender/${y}`)));
+			const seen = new Map(lists.flat().map((p) => [`${p.ophaaldatum}/${p.afvalstroom_id}`, { date: p.ophaaldatum, type: p.afvalstroom_id }]));
+			const pickups = [...seen.values()].sort((a, b) => a.date.localeCompare(b.date) || a.type - b.type);
+			if (!pickups.length) return this.problem("No pickup dates for this address");
+			fs.writeFileSync(CACHE, JSON.stringify({ address, pickups }));
+			this.sendSocketNotification("TRASH_DATA", pickups);
+		} catch (e) {
+			Log.warn(`[MMM-DenHaag-TrashCalendar] ${e.message}`);
+			wait = Math.min(wait, 15 * 60000);
+		} finally {
+			this.timer = setTimeout(() => this.update(config, address), wait);
 		}
 	},
+	problem (text) {
+		Log.warn(`[MMM-DenHaag-TrashCalendar] ${text}`);
+		this.sendSocketNotification("TRASH_PROBLEM", text);
+	},
+	stop () { clearTimeout(this.timer); }
 });
